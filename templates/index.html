@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Quickly audit HTML files for common accessibility issues.">
+  <title>HTML Accessibility Quick Audit</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #142d34;
+      --muted: #5d7479;
+      --line: #dce8e6;
+      --paper: #f4f8f6;
+      --card: #ffffff;
+      --teal: #087e79;
+      --teal-dark: #075d5a;
+      --teal-pale: #e2f3ef;
+      --amber: #8a5100;
+      --amber-pale: #fff0d8;
+      --red: #9b332e;
+      --red-pale: #fdecea;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.55; }
+    .shell { width: min(1040px, calc(100% - 36px)); margin: 0 auto; padding: 48px 0 72px; }
+    .eyebrow { color: var(--teal-dark); font-size: .76rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { max-width: 720px; margin: 10px 0 12px; font-size: clamp(2.1rem, 5vw, 3.45rem); letter-spacing: -.045em; line-height: 1.08; }
+    .intro { max-width: 700px; margin: 0; color: var(--muted); font-size: 1.08rem; }
+    .panel { margin-top: 30px; padding: clamp(20px, 4vw, 34px); background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 12px 38px #173b3810; }
+    .panel h2 { margin: 0 0 5px; font-size: 1.25rem; letter-spacing: -.02em; }
+    .subcopy, .hint { color: var(--muted); font-size: .94rem; }
+    .file-label { display: block; margin: 24px 0 8px; font-size: .95rem; font-weight: 700; }
+    input[type=file] { width: 100%; padding: 15px; border: 1px dashed #9bbab5; border-radius: 12px; background: #f8fbfa; color: var(--ink); font: inherit; }
+    input[type=file]:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #4ba9a0; outline-offset: 3px; }
+    .hint { margin: 8px 0 0; }
+    button { margin-top: 22px; padding: 12px 19px; border: 0; border-radius: 10px; background: var(--teal); color: white; cursor: pointer; font: inherit; font-weight: 750; }
+    button:hover { background: var(--teal-dark); }
+    .scoring { margin: 21px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+    code { overflow-wrap: anywhere; color: #244a4e; font-size: .9em; }
+    .alert { margin-top: 20px; padding: 13px 15px; border: 1px solid #f0c3be; border-radius: 10px; background: var(--red-pale); color: var(--red); }
+    .results { margin-top: 38px; }
+    .results-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+    .results-heading h2 { margin: 0; font-size: 1.5rem; }
+    .results-heading p { margin: 2px 0 0; color: var(--muted); }
+    .score { min-width: 130px; padding: 12px 17px; border: 1px solid #b8dcd4; border-radius: 14px; background: var(--teal-pale); text-align: center; }
+    .score strong { display: block; color: var(--teal-dark); font-size: 1.7rem; line-height: 1.2; }
+    .score span { color: var(--muted); font-size: .78rem; }
+    .page-card { margin-top: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+    .page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .page-title-row h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+    .page-title-row p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+    .page-score { flex: 0 0 auto; padding: 5px 10px; border-radius: 99px; background: #edf3f2; font-size: .82rem; font-weight: 750; }
+    .counts { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0 0; padding: 0; list-style: none; }
+    .counts li { padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px; color: #35545a; font-size: .77rem; }
+    .issues { margin-top: 21px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    .issues h3 { margin: 0; padding: 15px 18px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+    .issue { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(180px, 1.2fr) minmax(200px, 2fr); gap: 15px; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+    .issue:last-child { border-bottom: 0; }
+    .issue-kind { font-size: .84rem; font-weight: 750; }
+    .issue-kind.missing_alt, .issue-kind.empty_link, .issue-kind.missing_title { color: var(--red); }
+    .issue-kind.empty_alt, .issue-kind.nested_link { color: var(--amber); }
+    .issue-detail, .issue-location { color: var(--muted); font-size: .86rem; }
+    .issue-element { display: block; margin-top: 5px; padding: 7px 9px; border-radius: 7px; background: #f3f7f6; color: #244a4e; font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .empty-state { padding: 22px; border: 1px solid #b8dcd4; border-radius: 14px; background: var(--teal-pale); color: var(--teal-dark); }
+    footer { margin-top: 28px; color: var(--muted); font-size: .84rem; }
+    @media (max-width: 720px) {
+      .shell { width: min(100% - 24px, 1040px); padding-top: 30px; }
+      .results-heading { align-items: flex-start; flex-direction: column-reverse; }
+      .score { min-width: 0; }
+      .issue { grid-template-columns: 1fr; gap: 4px; }
+      .page-title-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow">A quick first pass</div>
+      <h1>HTML accessibility quick audit</h1>
+      <p class="intro">Find common accessibility gaps in saved HTML pages. Each finding includes the element and source location when available.</p>
+    </header>
+
+    <section class="panel" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">Choose pages to audit</h2>
+      <p class="subcopy">Your files are analyzed in memory and are not saved by this app.</p>
+      <form method="post" enctype="multipart/form-data">
+        <label class="file-label" for="files">HTML files</label>
+        <input id="files" name="files" type="file" accept=".html,.htm,text/html" multiple required>
+        <p class="hint">Up to {{ max_files }} files and 8 MB total per upload.</p>
+        <button type="submit">Run the audit</button>
+      </form>
+      <p class="scoring">Score starts at 100: −10 for each image without an alt attribute, −5 for each unnamed link, and −10 for each page without a title. Empty alt text is shown for review and is not penalized by default.</p>
+      {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+    </section>
+
+    {% if report %}
+    <section class="results" aria-labelledby="results-heading" aria-live="polite">
+      <div class="results-heading">
+        <div>
+          <h2 id="results-heading">Audit results</h2>
+          <p>{{ report.overall.pages_audited }} page{{ '' if report.overall.pages_audited == 1 else 's' }} audited</p>
+        </div>
+        <div class="score" aria-label="Overall score {{ report.overall.score }} out of 100">
+          <strong>{{ report.overall.score }}</strong>
+          <span>overall score / 100</span>
+        </div>
+      </div>
+
+      {% for page in report.pages %}
+      <article class="page-card">
+        <div class="page-title-row">
+          <div>
+            <h3>{{ page.file }}</h3>
+            <p>Page title: {{ page.title or 'Missing' }}</p>
+          </div>
+          <span class="page-score">{{ page.score }}/100</span>
+        </div>
+        <ul class="counts" aria-label="Finding counts for {{ page.file }}">
+          {% for kind, count in page.counts.items() %}<li>{{ kind.replace('_', ' ') }}: {{ count }}</li>{% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+
+      {% set total_issues = report.pages | map(attribute='issues') | map('length') | sum %}
+      {% if total_issues %}
+      <section class="issues" aria-labelledby="issues-heading">
+        <h3 id="issues-heading">Findings</h3>
+        {% for page in report.pages %}
+          {% for issue in page.issues %}
+          <article class="issue">
+            <div>
+              <div class="issue-kind {{ issue.type }}">{{ issue.type.replace('_', ' ') }}</div>
+              <div class="issue-location">
+                {{ page.file }}{% if issue.location %}, line {{ issue.location.line }}{% if issue.location.column %}, column {{ issue.location.column }}{% endif %}{% endif %}
+              </div>
+            </div>
+            <div class="issue-detail">{{ issue.message }}{% if issue.note %}<br><span>{{ issue.note }}</span>{% endif %}</div>
+            <div>{% if issue.element %}<code class="issue-element">{{ issue.element }}</code>{% else %}<span class="issue-location">Element location unavailable</span>{% endif %}</div>
+          </article>
+          {% endfor %}
+        {% endfor %}
+      </section>
+      {% else %}
+      <div class="empty-state" role="status">No findings in these pages. The audit is a useful first pass, not a full WCAG conformance check.</div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <footer>The score is a triage aid, not a WCAG conformance result. Review empty alt text to confirm the image is decorative.</footer>
+  </main>
+</body>
+</html>

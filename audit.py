@@ -92,8 +92,7 @@ def score_for(counts: dict[str, int], penalties: dict[str, int]) -> int:
     return max(0, 100 - deductions)
 
 
-def audit_file(path: Path, penalties: dict[str, int]) -> dict[str, Any]:
-    source = path.read_text(encoding="utf-8-sig", errors="replace")
+def audit_html(name: str, source: str, penalties: dict[str, int]) -> dict[str, Any]:
     soup = BeautifulSoup(source, "html.parser")
     issues: list[dict[str, Any]] = []
 
@@ -153,12 +152,17 @@ def audit_file(path: Path, penalties: dict[str, int]) -> dict[str, Any]:
 
     counts = count_findings(issues)
     return {
-        "file": str(path),
+        "file": name,
         "title": title.get_text(" ", strip=True) if title else None,
         "score": score_for(counts, penalties),
         "counts": counts,
         "issues": issues,
     }
+
+
+def audit_file(path: Path, penalties: dict[str, int]) -> dict[str, Any]:
+    source = path.read_text(encoding="utf-8-sig", errors="replace")
+    return audit_html(str(path), source, penalties)
 
 
 def build_parser() -> argparse.ArgumentParser:
